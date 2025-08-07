@@ -42,23 +42,10 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
     : [];
 
   const highlights = feedbackData?.Highlights ? Object.entries(feedbackData.Highlights) : [];
-  const improvements = feedbackData?.["Areas for Improvement"] ? Object.entries(feedbackData["Areas for Improvement"]) : [];
-
-  // Load LaunchList widget script
-  useEffect(() => {
-    // Load LaunchList widget script
-    const widgetScript = document.createElement('script');
-    widgetScript.src = 'https://getlaunchlist.com/js/widget.js';
-    widgetScript.defer = true;
-    document.head.appendChild(widgetScript);
-
-    return () => {
-      // Cleanup script on unmount
-      if (document.head.contains(widgetScript)) {
-        document.head.removeChild(widgetScript);
-      }
-    };
-  }, []);
+  // Handle waitlist redirect
+  const handleWaitlistRedirect = () => {
+    window.open("https://getlaunchlist.com/s/xfJAvJ", "_blank");
+  };
 
   // Handle Share Your Win functionality
   const handleShareYourWin = async () => {
@@ -358,7 +345,7 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
         )}
       </div>
 
-      {/* LaunchList Widget Section - Shows when user clicks Join Waitlist */}
+      {/* LaunchList Widget Section - Using their official widget */}
       {showWaitlistWidget && (
         <div className="container mx-auto px-6 py-16 max-w-2xl">
           <Card className="bg-black/30 backdrop-blur-sm border border-purple-500/20 p-8">
@@ -367,12 +354,13 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
               <p className="text-gray-300">Get early access to premium features and detailed AI feedback</p>
             </div>
             
-            {/* LaunchList Widget */}
+            {/* LaunchList Official Widget */}
             <div className="flex justify-center">
               <div 
                 className="launchlist-widget w-full max-w-md" 
                 data-key-id="xfJAvJ" 
-                data-height="200px"
+                data-height="180px"
+                style={{ minHeight: '180px' }}
               ></div>
             </div>
             
