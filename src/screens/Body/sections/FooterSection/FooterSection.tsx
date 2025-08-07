@@ -49,8 +49,7 @@ export const FooterSection = (): JSX.Element => {
 
               <div className="pb-6">
                 <p className="[font-family:'Roboto',Helvetica] font-normal text-[#9ca2af] text-base leading-6">
-                  AI-powered interview preparation platform to help you land
-                  your dream job.
+                  Building a New Professional Identity
                 </p>
               </div>
             </div>
