@@ -31,8 +31,7 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
   const [copySuccess, setCopySuccess] = React.useState(false);
   const [buttonHidden, setButtonHidden] = React.useState(false);
   const [draftContent, setDraftContent] = React.useState("");
-  // const [showWaitlistModal, setShowWaitlistModal] = React.useState(false);
-  const [showLeaderboard, setShowLeaderboard] = React.useState(false);
+  const [showWaitlistWidget, setShowWaitlistWidget] = React.useState(false);
 
   // Computed values from API data, safely parsed
   const keyMetrics = feedbackData?.["Key Metrics"];
@@ -44,58 +43,6 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
 
   const highlights = feedbackData?.Highlights ? Object.entries(feedbackData.Highlights) : [];
   const improvements = feedbackData?.["Areas for Improvement"] ? Object.entries(feedbackData["Areas for Improvement"]) : [];
-
-  // Load LaunchList scripts
-  useEffect(() => {
-    // Load LaunchList widget script
-    const widgetScript = document.createElement('script');
-    widgetScript.src = 'https://getlaunchlist.com/js/widget.js';
-    widgetScript.defer = true;
-    document.head.appendChild(widgetScript);
-
-    // Load LaunchList DIY widget script
-    const diyScript = document.createElement('script');
-    diyScript.src = 'https://getlaunchlist.com/js/widget-diy.js';
-    diyScript.defer = true;
-    document.head.appendChild(diyScript);
-
-    return () => {
-      // Cleanup scripts on unmount
-      if (document.head.contains(widgetScript)) {
-        document.head.removeChild(widgetScript);
-      }
-      if (document.head.contains(diyScript)) {
-        document.head.removeChild(diyScript);
-      }
-    };
-  }, []);
-
-  // Handle waitlist form submission
-  const handleWaitlistSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    
-    // Get form data
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    
-    // Submit to LaunchList
-    fetch('https://getlaunchlist.com/s/xfJAvJ', {
-      method: 'POST',
-      body: formData,
-    })
-    .then(response => {
-      if (response.ok) {
-        // Show leaderboard after successful submission
-        setShowWaitlistModal(false);
-        setShowLeaderboard(true);
-      } else {
-        console.error('Failed to submit to waitlist');
-      }
-    })
-    .catch(error => {
-      console.error('Error submitting to waitlist:', error);
-    });
-  };
 
   // Handle Share Your Win functionality
   const handleShareYourWin = async () => {
@@ -169,6 +116,22 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
       setButtonHidden(true);
     }
   };
+
+  // Load LaunchList widget script
+  useEffect(() => {
+    // Load LaunchList widget script
+    const widgetScript = document.createElement('script');
+    widgetScript.src = 'https://getlaunchlist.com/js/widget.js';
+    widgetScript.defer = true;
+    document.head.appendChild(widgetScript);
+
+    return () => {
+      // Cleanup script on unmount
+      if (document.head.contains(widgetScript)) {
+        document.head.removeChild(widgetScript);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const chartDom = document.getElementById('metricsChart');
@@ -283,7 +246,7 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
               {isSharedSession ? (
                 <div className="flex flex-col items-end space-y-2">
                   <Button 
-                    onClick={() => setShowWaitlistModal(true)}
+                    onClick={() => setShowWaitlistWidget(true)}
                     className="bg-gradient-to-r from-green-500 via-green-600 to-emerald-600 hover:from-green-600 hover:via-green-700 hover:to-emerald-700 text-white px-6 py-3 text-lg rounded-full whitespace-nowrap cursor-pointer shadow-lg shadow-green-500/20 transform transition-all duration-300 hover:scale-105"
                   >
                     Join The Waitlist
@@ -371,13 +334,9 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
         {isSharedSession ? (
           <>
             <Button 
-              onClick={() => {
-                window.location.href = "https://getlaunchlist.com/s/xfJAvJ";
-  }}
-            
+              onClick={() => setShowWaitlistWidget(true)}
               className="bg-gradient-to-r from-purple-500 via-purple-600 to-indigo-600 hover:from-purple-600 hover:via-purple-700 hover:to-indigo-700 text-white px-12 py-6 text-xl rounded-full whitespace-nowrap cursor-pointer shadow-lg shadow-purple-500/20 transform transition-all duration-300 hover:scale-105"
             >
-              {/*               onClick={() => setShowWaitlistModal(true)} */}
               Join Waitlist
             </Button>
             <p className="text-gray-400 mt-6 text-lg mb-16">
@@ -387,12 +346,9 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
         ) : (
           <>
             <Button 
-              onClick={() => {
-                window.location.href = "https://getlaunchlist.com/s/xfJAvJ";
-  }}
+              onClick={() => setShowWaitlistWidget(true)}
               className="bg-gradient-to-r from-purple-500 via-purple-600 to-indigo-600 hover:from-purple-600 hover:via-purple-700 hover:to-indigo-700 text-white px-12 py-6 text-xl rounded-full whitespace-nowrap cursor-pointer shadow-lg shadow-purple-500/20 transform transition-all duration-300 hover:scale-105"
             >
-            {/*               onClick={() => setShowWaitlistModal(true)} */}
               Join the Waitlist
         </Button>
         <p className="text-gray-400 mt-6 text-lg mb-16">
@@ -401,6 +357,37 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
           </>
         )}
       </div>
+
+      {/* LaunchList Widget Section - Shows when user clicks Join Waitlist */}
+      {showWaitlistWidget && (
+        <div className="container mx-auto px-6 py-16 max-w-2xl">
+          <Card className="bg-black/30 backdrop-blur-sm border border-purple-500/20 p-8">
+            <div className="text-center mb-8">
+              <h2 className="text-3xl font-bold text-white mb-4">Join the Waitlist</h2>
+              <p className="text-gray-300">Get early access to premium features and detailed AI feedback</p>
+            </div>
+            
+            {/* LaunchList Widget */}
+            <div className="flex justify-center">
+              <div 
+                className="launchlist-widget w-full max-w-md" 
+                data-key-id="xfJAvJ" 
+                data-height="200px"
+              ></div>
+            </div>
+            
+            {/* Close Button */}
+            <div className="text-center mt-6">
+              <button
+                onClick={() => setShowWaitlistWidget(false)}
+                className="text-gray-400 hover:text-white transition-colors text-sm underline"
+              >
+                Close
+              </button>
+            </div>
+          </Card>
+        </div>
+      )}
 
       {/* LinkedIn Post Modal - First popup */}
       {showLinkedInModal && (
@@ -538,100 +525,6 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
         </div>
       )}
 
-      {/* Waitlist Modal */}
-      {showWaitlistModal && (
-        <div className="fixed inset-0 bg-black/30 backdrop-blur-lg flex items-center justify-center z-50 p-4">
-          <div className="bg-gradient-to-br from-gray-900 to-black border border-purple-500/20 rounded-2xl p-8 w-full max-w-md relative">
-            {/* Close button */}
-            <button
-              onClick={() => setShowWaitlistModal(false)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-white transition-colors"
-            >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-
-            {/* Header */}
-            <h2 className="text-2xl font-bold text-white mb-8 text-center">Join the Waitlist</h2>
-
-            {/* LaunchList Form */}
-            <form 
-              className="launchlist-form space-y-6" 
-              action="https://getlaunchlist.com/s/xfJAvJ" 
-              method="POST"
-              onSubmit={handleWaitlistSubmit}
-            >
-              {/* Name field */}
-              <div>
-                <input
-                  name="name"
-                  type="text"
-                  placeholder="Enter your name"
-                  required
-                  className="w-full bg-gray-800/50 border border-purple-500/30 rounded-lg p-4 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50 transition-colors"
-                />
-              </div>
-
-              {/* Email field */}
-              <div>
-                <input
-                  name="email"
-                  type="email"
-                  placeholder="Enter email address"
-                  required
-                  className="w-full bg-gray-800/50 border border-purple-500/30 rounded-lg p-4 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50 transition-colors"
-                />
-              </div>
-
-              {/* Submit button */}
-              <button
-                type="submit"
-                className="w-full bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white py-4 rounded-lg font-medium text-lg transition-all duration-200"
-              >
-                Sign Up
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Leaderboard Modal */}
-      {showLeaderboard && (
-        <div className="fixed inset-0 bg-black/30 backdrop-blur-lg flex items-center justify-center z-50 p-4">
-          <div className="bg-gradient-to-br from-gray-900 to-black border border-purple-500/20 rounded-2xl w-full max-w-4xl h-[80vh] relative">
-            {/* Close button */}
-            <button
-              onClick={() => setShowLeaderboard(false)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-white transition-colors z-10"
-            >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-
-            {/* Header */}
-            <div className="p-6 pb-0">
-              <h2 className="text-2xl font-bold text-white text-center">Welcome to the Waitlist!</h2>
-              <p className="text-gray-300 text-center mt-2">See where you stand on the leaderboard</p>
-            </div>
-
-            {/* Leaderboard Iframe */}
-            <div className="p-6 h-full">
-              <iframe 
-                scrolling="yes" 
-                src="https://getlaunchlist.com/w/e/xfJAvJ/leaderboard" 
-                style={{
-                  width: '100%', 
-                  display: 'block', 
-                  border: 'none', 
-                  height: 'calc(100% - 100px)',
-                  borderRadius: '12px'
-                }}
-                title="Waitlist Leaderboard"
-              />
-            </div>
-          </div>
         </div>
       )}
 
