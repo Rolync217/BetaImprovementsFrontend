@@ -374,10 +374,10 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
               onClick={() => {
                 window.location.href = "https://getlaunchlist.com/s/xfJAvJ";
   }}
-{/*               onClick={() => setShowWaitlistModal(true)} */}
             
               className="bg-gradient-to-r from-purple-500 via-purple-600 to-indigo-600 hover:from-purple-600 hover:via-purple-700 hover:to-indigo-700 text-white px-12 py-6 text-xl rounded-full whitespace-nowrap cursor-pointer shadow-lg shadow-purple-500/20 transform transition-all duration-300 hover:scale-105"
             >
+              {/*               onClick={() => setShowWaitlistModal(true)} */}
               Join Waitlist
             </Button>
             <p className="text-gray-400 mt-6 text-lg mb-16">
@@ -390,9 +390,9 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
               onClick={() => {
                 window.location.href = "https://getlaunchlist.com/s/xfJAvJ";
   }}
-{/*               onClick={() => setShowWaitlistModal(true)} */}
               className="bg-gradient-to-r from-purple-500 via-purple-600 to-indigo-600 hover:from-purple-600 hover:via-purple-700 hover:to-indigo-700 text-white px-12 py-6 text-xl rounded-full whitespace-nowrap cursor-pointer shadow-lg shadow-purple-500/20 transform transition-all duration-300 hover:scale-105"
             >
+            {/*               onClick={() => setShowWaitlistModal(true)} */}
               Join the Waitlist
         </Button>
         <p className="text-gray-400 mt-6 text-lg mb-16">
