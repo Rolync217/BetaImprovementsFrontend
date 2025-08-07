@@ -31,7 +31,7 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
   const [copySuccess, setCopySuccess] = React.useState(false);
   const [buttonHidden, setButtonHidden] = React.useState(false);
   const [draftContent, setDraftContent] = React.useState("");
-  const [showWaitlistModal, setShowWaitlistModal] = React.useState(false);
+  // const [showWaitlistModal, setShowWaitlistModal] = React.useState(false);
   const [showLeaderboard, setShowLeaderboard] = React.useState(false);
 
   // Computed values from API data, safely parsed
