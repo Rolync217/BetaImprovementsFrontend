@@ -33,6 +33,16 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
   const [draftContent, setDraftContent] = React.useState("");
   const [showWaitlistWidget, setShowWaitlistWidget] = React.useState(false);
 
+  // Effect to reinitialize LaunchList widget when modal opens
+  useEffect(() => {
+    if (showWaitlistWidget && window.LaunchList) {
+      // Small delay to ensure DOM is ready
+      setTimeout(() => {
+        window.LaunchList.init();
+      }, 100);
+    }
+  }, [showWaitlistWidget]);
+
   // Computed values from API data, safely parsed
   const keyMetrics = feedbackData?.["Key Metrics"];
   const overallScore = keyMetrics?.Overall ?? 0;
@@ -42,10 +52,7 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
     : [];
 
   const highlights = feedbackData?.Highlights ? Object.entries(feedbackData.Highlights) : [];
-  // Handle waitlist redirect
-  const handleWaitlistRedirect = () => {
-    window.open("https://getlaunchlist.com/s/xfJAvJ", "_blank");
-  };
+  const improvements = feedbackData?.["Areas for Improvement"] ? Object.entries(feedbackData["Areas for Improvement"]) : [];
 
   // Handle Share Your Win functionality
   const handleShareYourWin = async () => {
@@ -337,43 +344,18 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
               className="bg-gradient-to-r from-purple-500 via-purple-600 to-indigo-600 hover:from-purple-600 hover:via-purple-700 hover:to-indigo-700 text-white px-12 py-6 text-xl rounded-full whitespace-nowrap cursor-pointer shadow-lg shadow-purple-500/20 transform transition-all duration-300 hover:scale-105"
             >
               Join the Waitlist
-            </Button>
-            <p className="text-gray-400 mt-6 text-lg mb-16">
+        </Button>
+        <p className="text-gray-400 mt-6 text-lg mb-16">
               Get early access to our premium features and detailed AI feedback
-            </p>
+        </p>
           </>
         )}
       </div>
 
-      {/* LaunchList Widget Section - Using their official widget */}
+      {/* LaunchList Widget Section - Shows when user clicks Join Waitlist */}
       {showWaitlistWidget && (
-        <div className="container mx-auto px-6 py-16 max-w-2xl">
-          <Card className="bg-black/30 backdrop-blur-sm border border-purple-500/20 p-8">
-            <div className="text-center mb-8">
-              <h2 className="text-3xl font-bold text-white mb-4">Join the Waitlist</h2>
-              <p className="text-gray-300">Get early access to premium features and detailed AI feedback</p>
-            </div>
-            
-            {/* LaunchList Official Widget */}
-            <div className="flex justify-center">
-              <div 
-                className="launchlist-widget w-full max-w-md" 
-                data-key-id="xfJAvJ" 
-                data-height="180px"
-                style={{ minHeight: '180px' }}
-              ></div>
-            </div>
-            
-            {/* Close Button */}
-            <div className="text-center mt-6">
-              <button
-                onClick={() => setShowWaitlistWidget(false)}
-                className="text-gray-400 hover:text-white transition-colors text-sm underline"
-              >
-                Close
-              </button>
-            </div>
-          </Card>
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
+          <div className="launchlist-widget" data-key-id="xfJAvJ" data-height="180px"></div>
         </div>
       )}
 
