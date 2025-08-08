@@ -2,6 +2,7 @@
 
 export interface SessionStartRequest {
   name: string;
+  invite_code: string;
 }
 
 export interface SessionData {

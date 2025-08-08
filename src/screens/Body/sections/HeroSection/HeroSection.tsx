@@ -32,9 +32,16 @@ export const HeroSection = (): JSX.Element => {
   const [showDraftModal, setShowDraftModal] = useState(false);
   const [showFullReport, setShowFullReport] = useState(false);
   const [userName, setUserName] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
   const [charCount, setCharCount] = useState(0);
   const [showWaitlistModal, setShowWaitlistModal] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [showWaitlistWidget, setShowWaitlistWidget] = useState(false);
+  
+  // Check URL parameters for different visitor types
+  const urlParams = new URLSearchParams(window.location.search);
+  const isPersonalInvite = urlParams.has('invite') && urlParams.get('invite') === 'personal';
+  const isReferralVisitor = urlParams.has('ref');
   
   // Refs for form elements
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -175,6 +182,29 @@ export const HeroSection = (): JSX.Element => {
     };
   }, []);
 
+  // Effect to reinitialize LaunchList widget when modal opens
+  useEffect(() => {
+    if (showWaitlistWidget) {
+      // Small delay to ensure DOM is ready
+      setTimeout(() => {
+        if (window.LaunchList) {
+          window.LaunchList.init();
+        } else {
+          // If LaunchList isn't loaded yet, try to reload the script
+          const script = document.createElement('script');
+          script.src = 'https://getlaunchlist.com/js/widget.js';
+          script.defer = true;
+          script.onload = () => {
+            if (window.LaunchList) {
+              window.LaunchList.init();
+            }
+          };
+          document.head.appendChild(script);
+        }
+      }, 100);
+    }
+  }, [showWaitlistWidget]);
+
   // Load LaunchList scripts
   useEffect(() => {
     // Load LaunchList widget script
@@ -238,7 +268,7 @@ export const HeroSection = (): JSX.Element => {
         const target = e.target as HTMLTextAreaElement;
         const count = target.value.length;
         setCharCount(count);
-        charCountElement.textContent = `${count}/500 characters`;
+        charCountElement.textContent = `${count}/3000 characters`;
       };
 
       const handleFeedbackClick = () => {
@@ -261,9 +291,9 @@ export const HeroSection = (): JSX.Element => {
   // Handle name submission and session creation
   const handleNameSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (userName.trim()) {
+    if (userName.trim() && inviteCode.trim()) {
       clearError(); // Clear any previous errors
-      const sessionResult = await startSession(userName.trim());
+      const sessionResult = await startSession(userName.trim(), inviteCode.trim());
       if (sessionResult) {
         console.log('Session started successfully:', sessionResult);
       }
@@ -487,19 +517,6 @@ export const HeroSection = (): JSX.Element => {
       {/* Text readability overlay */}
       <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/20" />
 
-      {/* Bottom wave decoration */}
-      <div className="absolute bottom-0 left-0 w-full">
-        <div className="relative w-full h-24">
-          <div className="absolute w-full h-24 top-0 left-0 bg-[linear-gradient(0deg,rgba(0,0,0,0)_0%,rgba(0,0,0,0.5)_50%,rgba(0,0,0,0.3)_100%)]" />
-          <div className="absolute bottom-0 left-0 w-full">
-            <img
-              className="h-[60px] w-full opacity-60"
-              alt="Wave decoration"
-              src="/svg-12.svg"
-            />
-          </div>
-        </div>
-      </div>
 
       {/* Main content - centered */}
       <div className="relative w-full max-w-screen-xl px-6 pt-20 z-10">
@@ -525,7 +542,7 @@ export const HeroSection = (): JSX.Element => {
           {/* Error Display */}
           {error && (
             <div className="max-w-md mx-auto mb-6 p-4 bg-red-900/20 border border-red-500/30 rounded-xl">
-              <p className="text-red-300 text-center">{error}</p>
+              <p className="text-red-300 text-center whitespace-pre-line">{error}</p>
               <button 
                 onClick={clearError}
                 className="text-red-400 hover:text-red-300 text-sm mt-2 block mx-auto"
@@ -537,7 +554,7 @@ export const HeroSection = (): JSX.Element => {
 
           {/* Name Entry Section */}
           {!isSessionActive ? (
-            <div className="flex flex-col items-center space-y-4 mb-12">
+            <div className="flex flex-col items-center space-y-8 mb-12">
               <form onSubmit={handleNameSubmit} className="flex flex-col items-center space-y-4">
                 <div className="max-w-md mx-auto bg-black/30 backdrop-blur-md p-6 rounded-2xl border border-purple-500/20">
                   <label htmlFor="userName" className="block text-white text-lg mb-4 text-center">
@@ -552,6 +569,15 @@ export const HeroSection = (): JSX.Element => {
                     placeholder="Your name..."
                     required
                   />
+                  <input
+                    id="inviteCode"
+                    type="text"
+                    value={inviteCode}
+                    onChange={(e) => setInviteCode(e.target.value)}
+                    className="w-full bg-white/5 border border-purple-500/20 rounded-xl p-4 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50 transition-all duration-300 mb-4"
+                    placeholder="Enter invite code"
+                    required
+                  />
                   <button
                     type="submit"
                     disabled={loading}
@@ -561,6 +587,24 @@ export const HeroSection = (): JSX.Element => {
                   </button>
                 </div>
               </form>
+              
+              {/* Waitlist CTA for visitors without invite code */}
+              {!isPersonalInvite && (
+                <div className="text-center">
+                  <Button 
+                    onClick={() => setShowWaitlistWidget(true)}
+                    className="bg-gradient-to-r from-green-500 via-green-600 to-emerald-600 hover:from-green-600 hover:via-green-700 hover:to-emerald-700 text-white px-8 py-4 text-lg rounded-full whitespace-nowrap cursor-pointer shadow-lg shadow-green-500/20 transform transition-all duration-300 hover:scale-105"
+                  >
+                    {isReferralVisitor ? 'Accept Invite' : 'Prove Your Claims'}
+                  </Button>
+                  <p className="text-gray-400 mt-4 text-sm">
+                    {isReferralVisitor 
+                      ? 'Join the waitlist to redefine Professional Identity with Proof'
+                      : 'Join the waitlist to redefine professional identity with validation.'
+                    }
+                  </p>
+                </div>
+              )}
             </div>
           ) : (
             /* Caselet Question Section */
@@ -600,13 +644,13 @@ export const HeroSection = (): JSX.Element => {
                 ref={textareaRef}
                 className="w-full h-32 bg-white/5 border border-purple-500/20 rounded-xl p-4 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50 transition-all duration-300 mb-4 resize-none"
                 placeholder="Type your answer here..."
-                maxLength={500}
+                maxLength={3000}
                 onChange={(e) => setCharCount(e.target.value.length)}
               />
 
               {/* Character Count and Submit Button */}
               <div className="flex items-center justify-between mb-2">
-                <span className="text-gray-400 text-sm">{charCount}/500 characters</span>
+                <span className="text-gray-400 text-sm">{charCount}/3000 characters</span>
                 <div>
                   <Button
                     onClick={handleGetFeedback}
@@ -642,7 +686,7 @@ export const HeroSection = (): JSX.Element => {
           {isSessionActive && !showFullReport && (
             <div className="text-center mt-16">
               <Button 
-                onClick={() => setShowWaitlistModal(true)}
+                onClick={() => setShowWaitlistWidget(true)}
                 className="bg-gradient-to-r from-green-500 via-green-600 to-emerald-600 hover:from-green-600 hover:via-green-700 hover:to-emerald-700 text-white px-8 py-4 text-lg rounded-full whitespace-nowrap cursor-pointer shadow-lg shadow-green-500/20 transform transition-all duration-300 hover:scale-105"
               >
                 Join the Waitlist
@@ -1027,6 +1071,21 @@ export const HeroSection = (): JSX.Element => {
                 title="Waitlist Leaderboard"
               />
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* LaunchList Widget Section - Shows when user clicks Join Waitlist */}
+      {showWaitlistWidget && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50">
+          <div className="relative">
+            <button 
+              onClick={() => setShowWaitlistWidget(false)}
+              className="absolute -top-10 right-0 text-white hover:text-gray-300 text-lg font-bold"
+            >
+              ✕ Close
+            </button>
+            <div className="launchlist-widget" data-key-id="xfJAvJ" data-height="180px"></div>
           </div>
         </div>
       )}

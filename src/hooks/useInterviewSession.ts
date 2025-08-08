@@ -85,9 +85,13 @@ export const useInterviewSession = () => {
   }, [loadSharedSession]);
 
   // Start a new session and get the main question
-  const startSession = useCallback(async (name: string): Promise<SessionData | null> => {
+  const startSession = useCallback(async (name: string, inviteCode: string): Promise<SessionData | null> => {
     if (!name.trim()) {
       updateState({ error: 'Name is required' });
+      return null;
+    }
+    if (!inviteCode.trim()) {
+      updateState({ error: 'Invite code is required' });
       return null;
     }
 
@@ -95,7 +99,10 @@ export const useInterviewSession = () => {
 
     try {
       // Step 1: Start the session to get session_id and company info
-      const initialSessionData = await module2Api.startSession({ name: name.trim() });
+      const initialSessionData = await module2Api.startSession({ 
+        name: name.trim(),
+        invite_code: inviteCode.trim()
+      });
       
       // Step 2: Immediately fetch the next (main) question
       const mainQuestionData = await module2Api.nextQuestion({ session_id: initialSessionData.session_id });
@@ -114,8 +121,24 @@ export const useInterviewSession = () => {
       });
 
       return finalSessionData;
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to start session';
+    } catch (error: any) {
+      let errorMessage = 'Failed to start session';
+      
+      // Handle structured error response from backend
+      if (error?.response?.data?.detail) {
+        const detail = error.response.data.detail;
+        // Combine all three messages
+        const messages = [
+          detail.message,
+          detail.beta_info,
+          detail.waitlist_message
+        ].filter(msg => msg); // Remove any undefined/empty messages
+        
+        errorMessage = messages.join('\n\n');
+      } else if (error instanceof Error) {
+        errorMessage = error.message;
+      }
+      
       updateState({
         loading: false,
         error: errorMessage,

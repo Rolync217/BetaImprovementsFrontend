@@ -258,7 +258,7 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
                   >
                     Join The Waitlist
                   </Button>
-                  <p className="text-gray-400 text-sm">Get your own report</p>
+                  <p className="text-gray-400 text-sm">Start Proving Your Claims</p>
                 </div>
               ) : (
                 <div className="flex flex-col items-end space-y-2">
@@ -341,22 +341,22 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
               onClick={() => setShowWaitlistWidget(true)}
               className="bg-gradient-to-r from-purple-500 via-purple-600 to-indigo-600 hover:from-purple-600 hover:via-purple-700 hover:to-indigo-700 text-white px-12 py-6 text-xl rounded-full whitespace-nowrap cursor-pointer shadow-lg shadow-purple-500/20 transform transition-all duration-300 hover:scale-105"
             >
-              Join Waitlist
+              Claim Early Access
             </Button>
             <p className="text-gray-400 mt-6 text-lg mb-16">
-              Want detailed feedback like this for your interviews?
+              Early members may earn 'Founding Voice' status — our highest early contributor recognition.
             </p>
           </>
         ) : (
           <>
             <Button 
-              onClick={() => setShowWaitlistWidget(true)}
-              className="bg-gradient-to-r from-purple-500 via-purple-600 to-indigo-600 hover:from-purple-600 hover:via-purple-700 hover:to-indigo-700 text-white px-12 py-6 text-xl rounded-full whitespace-nowrap cursor-pointer shadow-lg shadow-purple-500/20 transform transition-all duration-300 hover:scale-105"
+              onClick={() => setShowLinkedInModal(true)}
+              className="bg-gradient-to-r from-blue-500 via-blue-600 to-blue-700 hover:from-blue-600 hover:via-blue-700 hover:to-blue-800 text-white px-12 py-6 text-xl rounded-full whitespace-nowrap cursor-pointer shadow-lg shadow-blue-500/20 transform transition-all duration-300 hover:scale-105"
             >
-              Join the Waitlist
+              Share Your Proof on LinkedIn
         </Button>
         <p className="text-gray-400 mt-6 text-lg mb-16">
-              Get early access to our premium features and detailed AI feedback
+              Show the world you can back up your professional claims
         </p>
           </>
         )}
