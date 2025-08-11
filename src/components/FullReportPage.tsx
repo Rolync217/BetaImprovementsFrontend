@@ -4,14 +4,26 @@ import { Card } from "./ui/card";
 import { Badge } from "./ui/badge";
 import * as echarts from 'echarts';
 import type { FeedbackData, SessionData } from "../types/module2";
+import { module2Api } from "../services/module2Api";
+
+// Extend Window interface to include LaunchList
+declare global {
+  interface Window {
+    LaunchList?: {
+      init: () => void;
+    };
+  }
+}
 
 interface FullReportPageProps {
   onClose?: () => void;
   feedbackData: FeedbackData | null;
   sessionData: SessionData | null;
-  generateLinkedInPost: (insights: string, feeling: string) => Promise<string | null>;
+  generateLinkedInPost: (insights: string, feeling: string, sessionId: string) => Promise<string | null>;
   loading: boolean;
   isSharedSession?: boolean;
+  userAnswer?: string; // For streaming feedback generation
+  enableStreaming?: boolean; // Whether to start streaming feedback
 }
 
 const FullReportPage: React.FC<FullReportPageProps> = ({ 
@@ -21,6 +33,8 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
   generateLinkedInPost,
   loading,
   isSharedSession = false,
+  userAnswer,
+  enableStreaming = false,
 }) => {
 
   // UI State
@@ -32,6 +46,91 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
   const [buttonHidden, setButtonHidden] = React.useState(false);
   const [draftContent, setDraftContent] = React.useState("");
   const [showWaitlistWidget, setShowWaitlistWidget] = React.useState(false);
+  const [sharedUrl, setSharedUrl] = React.useState("");
+
+  // Streaming feedback state
+  const [isStreamingFeedback, setIsStreamingFeedback] = React.useState(enableStreaming);
+  const [streamingProgress, setStreamingProgress] = React.useState({
+    step: 0,
+    totalSteps: 5,
+    message: '',
+    score: null as number | null,
+    isComplete: false,
+    error: null as string | null
+  });
+  const [streamedFeedback, setStreamedFeedback] = React.useState<FeedbackData | null>(null);
+
+  // Use streamed feedback if available, otherwise use prop feedback data
+  const activeFeedbackData = streamedFeedback || feedbackData;
+
+  // Effect to start streaming feedback when enabled
+  useEffect(() => {
+    if (enableStreaming && userAnswer && sessionData?.session_id) {
+      console.log('Starting streaming feedback in FullReportPage');
+      setIsStreamingFeedback(true);
+      
+      const startStreamingFeedback = async () => {
+        try {
+          await module2Api.getFeedbackStream(
+            {
+              session_id: sessionData.session_id,
+              answer: userAnswer
+            },
+            (data) => {
+              console.log('Streaming feedback data in FullReportPage:', data);
+              
+              switch (data.type) {
+                case 'progress':
+                  setStreamingProgress(prev => ({
+                    ...prev,
+                    step: data.step,
+                    totalSteps: data.total_steps,
+                    message: data.message
+                  }));
+                  break;
+                  
+                case 'feedback_section':
+                  if (data.section === 'score') {
+                    setStreamingProgress(prev => ({
+                      ...prev,
+                      score: data.data
+                    }));
+                  }
+                  break;
+                  
+                case 'feedback_complete':
+                  setStreamingProgress(prev => ({
+                    ...prev,
+                    isComplete: true,
+                    message: 'Analysis complete!'
+                  }));
+                  setStreamedFeedback(data.feedback_data);
+                  setIsStreamingFeedback(false);
+                  break;
+                  
+                case 'error':
+                  setStreamingProgress(prev => ({
+                    ...prev,
+                    error: data.message
+                  }));
+                  setIsStreamingFeedback(false);
+                  break;
+              }
+            }
+          );
+        } catch (error) {
+          console.error('Streaming feedback error:', error);
+          setStreamingProgress(prev => ({
+            ...prev,
+            error: error instanceof Error ? error.message : 'Failed to generate feedback'
+          }));
+          setIsStreamingFeedback(false);
+        }
+      };
+      
+      startStreamingFeedback();
+    }
+  }, [enableStreaming, userAnswer, sessionData?.session_id]);
 
   // Effect to reinitialize LaunchList widget when modal opens
   useEffect(() => {
@@ -57,15 +156,15 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
   }, [showWaitlistWidget]);
 
   // Computed values from API data, safely parsed
-  const keyMetrics = feedbackData?.["Key Metrics"];
+  const keyMetrics = activeFeedbackData?.["Key Metrics"];
   const overallScore = keyMetrics?.Overall ?? 0;
   
   const chartData = keyMetrics 
     ? Object.entries(keyMetrics).map(([name, value]) => ({ name, value: value || 0 }))
     : [];
 
-  const highlights = feedbackData?.Highlights ? Object.entries(feedbackData.Highlights) : [];
-  const improvements = feedbackData?.["Areas for Improvement"] ? Object.entries(feedbackData["Areas for Improvement"]) : [];
+  const highlights = activeFeedbackData?.Highlights ? Object.entries(activeFeedbackData.Highlights) : [];
+  const improvements = activeFeedbackData?.["Areas for Improvement"] ? Object.entries(activeFeedbackData["Areas for Improvement"]) : [];
 
   // Handle Share Your Win functionality
   const handleShareYourWin = async () => {
@@ -73,17 +172,14 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
       // Generate shared URL with session_id and shared=true parameters
       const baseUrl = window.location.origin + window.location.pathname;
       const sessionId = sessionData?.session_id || 'demo-session';
-      const sharedUrl = `${baseUrl}?session_id=${sessionId}&shared=true`;
+      const generatedUrl = `${baseUrl}?session_id=${sessionId}&shared=true`;
       
-      // Copy to clipboard
-      await navigator.clipboard.writeText(sharedUrl);
-      setCopySuccess(true);
+      // Store the URL and copy to clipboard
+      setSharedUrl(generatedUrl);
+      await navigator.clipboard.writeText(generatedUrl);
       
-      // Show success message for 2 seconds, then open LinkedIn post modal
-      setTimeout(() => {
-        setCopySuccess(false);
-        setShowLinkedInModal(true);
-      }, 2000);
+      // Immediately open LinkedIn post modal
+      setShowLinkedInModal(true);
       
     } catch (err) {
       console.error('Failed to copy shared URL: ', err);
@@ -101,11 +197,16 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
     }
 
     try {
-      const post = await generateLinkedInPost(insight, selectedFeeling);
+      // Use the actual session ID from sessionData (the one with interview data)
+      const sessionId = sessionData?.session_id;
+      if (!sessionId) {
+        console.error("No session ID available from sessionData");
+        return;
+      }
+      
+      const post = await generateLinkedInPost(insight, selectedFeeling, sessionId);
       if (post) {
-        // Add shared URL to the post content
-        const sessionId = sessionData?.session_id || 'demo-session';
-        const sharedUrl = `${window.location.origin}${window.location.pathname}?session_id=${sessionId}&shared=true`;
+        // Use the stored shared URL that was already copied to clipboard
         const enhancedPost = `${post}\n\nCheck my full report card: ${sharedUrl}`;
         
         setDraftContent(enhancedPost);
@@ -232,6 +333,82 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#1A1A2E] to-[#0F0F1F] text-white font-sans">
+      {/* Streaming Progress Overlay */}
+      {isStreamingFeedback && (
+        <div className="fixed inset-0 bg-black/90 backdrop-blur-sm z-50 flex items-center justify-center">
+          <div className="max-w-2xl mx-auto px-6 text-center">
+            <div className="mb-8">
+              <h2 className="text-3xl font-bold text-white mb-4">
+                Generating Your Performance Report
+              </h2>
+              <p className="text-gray-300 text-lg">
+                Our AI is analyzing your response and preparing detailed insights...
+              </p>
+            </div>
+
+            {/* Progress Bar */}
+            <div className="mb-8">
+              <div className="bg-gray-800/50 rounded-full h-3 mb-4">
+                <div 
+                  className="bg-gradient-to-r from-purple-500 to-indigo-500 h-3 rounded-full transition-all duration-700 ease-out"
+                  style={{ width: `${(streamingProgress.step / streamingProgress.totalSteps) * 100}%` }}
+                />
+              </div>
+              
+              <div className="flex items-center justify-center space-x-4 text-sm text-gray-400">
+                <span>Step {streamingProgress.step} of {streamingProgress.totalSteps}</span>
+                <span>•</span>
+                <span>{Math.round((streamingProgress.step / streamingProgress.totalSteps) * 100)}% complete</span>
+              </div>
+            </div>
+
+            {/* Current Step */}
+            <div className="bg-black/30 backdrop-blur-md p-6 rounded-2xl border border-purple-500/20">
+              <div className="flex items-center justify-center space-x-3 mb-4">
+                {!streamingProgress.isComplete && !streamingProgress.error && (
+                  <div className="flex space-x-1">
+                    {[0, 1, 2].map((i) => (
+                      <div
+                        key={i}
+                        className="w-2 h-2 bg-purple-500 rounded-full animate-bounce"
+                        style={{ animationDelay: `${i * 0.2}s` }}
+                      />
+                    ))}
+                  </div>
+                )}
+                
+                {streamingProgress.isComplete && (
+                  <div className="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center">
+                    <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                  </div>
+                )}
+              </div>
+              
+              <p className="text-white text-lg font-medium mb-2">
+                {streamingProgress.message}
+              </p>
+
+              {streamingProgress.score && (
+                <div className="mt-4 p-4 bg-white/5 rounded-lg border border-green-500/20">
+                  <div className="text-2xl font-bold text-white">
+                    Score: {streamingProgress.score}/100
+                  </div>
+                </div>
+              )}
+              
+              {/* Error display */}
+              {streamingProgress.error && (
+                <div className="mt-4 p-4 bg-red-900/20 border border-red-500/30 rounded-xl">
+                  <p className="text-red-300">{streamingProgress.error}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main Content */}
       <div className="container mx-auto px-6 pt-32 pb-32 max-w-4xl">
         <Card className="bg-black/30 backdrop-blur-sm border border-purple-500/20 p-8">
@@ -350,10 +527,15 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
         ) : (
           <>
             <Button 
-              onClick={() => setShowLinkedInModal(true)}
-              className="bg-gradient-to-r from-blue-500 via-blue-600 to-blue-700 hover:from-blue-600 hover:via-blue-700 hover:to-blue-800 text-white px-12 py-6 text-xl rounded-full whitespace-nowrap cursor-pointer shadow-lg shadow-blue-500/20 transform transition-all duration-300 hover:scale-105"
+              onClick={handleShareYourWin}
+              className="bg-gradient-to-r from-purple-500 via-purple-600 to-indigo-600 hover:from-purple-600 hover:via-purple-700 hover:to-indigo-700 text-white px-12 py-6 text-xl rounded-full whitespace-nowrap cursor-pointer shadow-lg shadow-purple-500/20 transform transition-all duration-300 hover:scale-105"
             >
-              Share Your Proof on LinkedIn
+              <span className="flex items-center space-x-3">
+                <span>Share Your Proof on</span>
+                <svg className="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
+                </svg>
+              </span>
         </Button>
         <p className="text-gray-400 mt-6 text-lg mb-16">
               Show the world you can back up your professional claims

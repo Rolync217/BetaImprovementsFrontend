@@ -5,7 +5,9 @@ import { Card } from "../../../../components/ui/card";
 import { Separator } from "../../../../components/ui/separator";
 import { Avatar, AvatarImage, AvatarFallback } from "../../../../components/ui/avatar";
 import FullReportPage from "../../../../components/FullReportPage";
+import StreamingProgress from "../../../../components/StreamingProgress";
 import { useInterviewSession } from "../../../../hooks/useInterviewSession";
+import { useStreamingSession } from "../../../../hooks/useStreamingSession";
 
 export const HeroSection = (): JSX.Element => {
   // API Integration Hook
@@ -19,11 +21,21 @@ export const HeroSection = (): JSX.Element => {
     submitAnswerAndGetFeedback,
     generateLinkedInPost,
     clearError,
+    setSessionDataFromStream,
+    setFeedbackDataFromStream,
     isSessionActive,
     hasFeedback,
     isBetaTester,
     isSharedSession
   } = useInterviewSession();
+
+  // Streaming Session Hook
+  const {
+    progress: streamingProgress,
+    isStreaming,
+    startStreamingSession,
+    resetProgress
+  } = useStreamingSession();
 
   // UI State
   const [showLinkedInModal, setShowLinkedInModal] = useState(false);
@@ -37,6 +49,8 @@ export const HeroSection = (): JSX.Element => {
   const [showWaitlistModal, setShowWaitlistModal] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showWaitlistWidget, setShowWaitlistWidget] = useState(false);
+  const [showStreamingProgress, setShowStreamingProgress] = useState(false);
+  const [useStreamingFlow, setUseStreamingFlow] = useState(true); // Toggle for streaming vs traditional
   
   // Check URL parameters for different visitor types
   const urlParams = new URLSearchParams(window.location.search);
@@ -293,10 +307,69 @@ export const HeroSection = (): JSX.Element => {
     e.preventDefault();
     if (userName.trim() && inviteCode.trim()) {
       clearError(); // Clear any previous errors
-      const sessionResult = await startSession(userName.trim(), inviteCode.trim());
-      if (sessionResult) {
-        console.log('Session started successfully:', sessionResult);
+      resetProgress(); // Reset streaming progress
+      
+      if (useStreamingFlow) {
+        // Use the new streaming experience
+        setShowStreamingProgress(true);
+        await startStreamingSession(userName.trim(), inviteCode.trim());
+      } else {
+        // Use traditional flow (for fallback)
+        const sessionResult = await startSession(userName.trim(), inviteCode.trim());
+        if (sessionResult) {
+          console.log('Session started successfully:', sessionResult);
+        }
       }
+    }
+  };
+
+  // Handle streaming completion - now only when user chooses to switch to full UI
+  const handleStreamingComplete = () => {
+    if (streamingProgress.isComplete && streamingProgress.sessionData) {
+      // Transfer streaming session data to the main session hook
+      setSessionDataFromStream(streamingProgress.sessionData);
+      setShowStreamingProgress(false);
+      console.log('User chose to switch to full UI');
+    } else {
+      // Allow manual completion even if streaming isn't fully done (for testing)
+      setShowStreamingProgress(false);
+    }
+  };
+
+  // Handle answer submission directly in streaming interface - navigate to FullReportPage
+  const handleStreamingAnswerSubmit = (answer: string) => {
+    if (streamingProgress.sessionData) {
+      // Set up session data for the full report page
+      setSessionDataFromStream(streamingProgress.sessionData);
+      
+      // Store the answer for streaming feedback in FullReportPage
+      // We'll pass this to FullReportPage via a state update
+      updateUserAnswer(answer);
+      
+      // Navigate directly to FullReportPage
+      setShowStreamingProgress(false);
+      setShowFullReport(true);
+    }
+  };
+
+  // Store user answer for FullReportPage
+  const [userAnswerForReport, setUserAnswerForReport] = useState('');
+  const updateUserAnswer = (answer: string) => {
+    setUserAnswerForReport(answer);
+  };
+
+  // Handle feedback completion from streaming interface
+  const handleStreamingFeedbackComplete = (feedbackData: any) => {
+    if (streamingProgress.sessionData) {
+      // Set up session data for the full report
+      setSessionDataFromStream(streamingProgress.sessionData);
+      
+      // Set the feedback data in the session hook
+      setFeedbackDataFromStream(feedbackData);
+      
+      // Show the full report
+      setShowStreamingProgress(false);
+      setShowFullReport(true);
     }
   };
 
@@ -336,8 +409,22 @@ export const HeroSection = (): JSX.Element => {
     },
   ];
 
-  // If showing full report or if this is a shared session with data, render the report
-  if ((showFullReport && feedbackData) || (isSharedSession && feedbackData && sessionData)) {
+  // If showing streaming progress, render the streaming component
+  if (showStreamingProgress) {
+    return (
+      <StreamingProgress
+        progress={streamingProgress}
+        userName={userName}
+        onComplete={handleStreamingComplete}
+        onSubmitAnswer={handleStreamingAnswerSubmit}
+        onFeedbackComplete={handleStreamingFeedbackComplete}
+        feedbackLoading={loading}
+      />
+    );
+  }
+
+  // If showing full report, render the report (may have feedback data or need streaming)
+  if (showFullReport) {
     return (
       <FullReportPage 
         onClose={() => setShowFullReport(false)} 
@@ -346,6 +433,8 @@ export const HeroSection = (): JSX.Element => {
         generateLinkedInPost={generateLinkedInPost}
         loading={loading}
         isSharedSession={isSharedSession}
+        userAnswer={userAnswerForReport}
+        enableStreaming={!feedbackData && !!userAnswerForReport} // Stream if no feedback but has answer
       />
     );
   }
@@ -583,8 +672,24 @@ export const HeroSection = (): JSX.Element => {
                     disabled={loading}
                     className="w-full bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 disabled:from-gray-500 disabled:to-gray-600 text-white px-8 py-3 rounded-full transform transition-all duration-300 hover:scale-105 disabled:scale-100 disabled:cursor-not-allowed"
                   >
-                    {loading ? 'Creating Session...' : 'Submit'}
+                    {loading ? 'Creating Session...' : isStreaming ? 'Preparing Experience...' : 'Submit'}
                   </button>
+                  
+                  {/* Toggle for testing both flows */}
+                  <div className="flex items-center justify-center mt-3 space-x-2">
+                    <span className="text-gray-400 text-sm">Experience:</span>
+                    <button
+                      type="button"
+                      onClick={() => setUseStreamingFlow(!useStreamingFlow)}
+                      className={`px-3 py-1 rounded-full text-xs transition-all ${
+                        useStreamingFlow 
+                          ? 'bg-purple-500 text-white' 
+                          : 'bg-gray-600 text-gray-300 hover:bg-gray-500'
+                      }`}
+                    >
+                      {useStreamingFlow ? 'Streaming ✨' : 'Traditional'}
+                    </button>
+                  </div>
                 </div>
               </form>
               

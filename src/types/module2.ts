@@ -71,7 +71,11 @@ export interface NextQuestionResponse {
 }
 
 export interface ApiError {
-  detail?: string;
+  detail?: string | {
+    message?: string;
+    beta_info?: string;
+    waitlist_message?: string;
+  };
   message?: string;
 }
 

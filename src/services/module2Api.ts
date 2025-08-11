@@ -16,13 +16,66 @@ import type {
 } from '../types/module2';
 
 export class Module2ApiService {
-  private readonly baseUrl = 'https://rolync-poc.uc.r.appspot.com/module2';
+  private readonly baseUrl = import.meta.env.VITE_API_BASE_URL || 
+    (import.meta.env.PROD 
+      ? 'https://rolync-poc.uc.r.appspot.com/module2'
+      : 'http://localhost:8001');
 
   /**
    * Start a new interview session
    */
   async startSession(request: SessionStartRequest): Promise<SessionData> {
     return this.request<SessionData>('/start_session', request);
+  }
+
+  /**
+   * Start a new interview session with streaming progress updates
+   */
+  async startSessionStream(
+    request: SessionStartRequest,
+    onProgress: (data: any) => void
+  ): Promise<void> {
+    const response = await fetch(`${this.baseUrl}/start_session_stream`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(request),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    const reader = response.body?.getReader();
+    const decoder = new TextDecoder();
+
+    if (!reader) {
+      throw new Error('No response body reader available');
+    }
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value);
+        const lines = chunk.split('\n');
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try {
+              const data = JSON.parse(line.slice(6));
+              onProgress(data);
+            } catch (e) {
+              console.warn('Failed to parse SSE data:', line);
+            }
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
   }
 
   /**
@@ -44,6 +97,56 @@ export class Module2ApiService {
    */
   async getFeedback(request: FeedbackRequest): Promise<FeedbackData> {
     return this.request<FeedbackData>('/get_feedback', request);
+  }
+
+  /**
+   * Get AI feedback with streaming progress updates
+   */
+  async getFeedbackStream(
+    request: { session_id: string; answer: string },
+    onProgress: (data: any) => void
+  ): Promise<void> {
+    const response = await fetch(`${this.baseUrl}/get_feedback_stream`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(request),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    const reader = response.body?.getReader();
+    const decoder = new TextDecoder();
+
+    if (!reader) {
+      throw new Error('No response body reader available');
+    }
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value);
+        const lines = chunk.split('\n');
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try {
+              const data = JSON.parse(line.slice(6));
+              onProgress(data);
+            } catch (e) {
+              console.warn('Failed to parse feedback SSE data:', line);
+            }
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
   }
 
   /**
@@ -79,7 +182,18 @@ export class Module2ApiService {
         try {
           const errorData: ApiError = await response.json();
           if (errorData.detail) {
-            errorMessage = errorData.detail;
+            // Handle structured error detail from backend
+            if (typeof errorData.detail === 'object' && errorData.detail !== null) {
+              const detail = errorData.detail as any;
+              const messages = [
+                detail.message,
+                detail.beta_info,
+                detail.waitlist_message
+              ].filter(msg => msg); // Remove undefined/empty messages
+              errorMessage = messages.join('\n\n');
+            } else {
+              errorMessage = errorData.detail as string;
+            }
           } else if (errorData.message) {
             errorMessage = errorData.message;
           }

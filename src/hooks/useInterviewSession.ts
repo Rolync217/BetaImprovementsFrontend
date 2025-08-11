@@ -27,6 +27,37 @@ export const useInterviewSession = () => {
     setState(prev => ({ ...prev, ...updates }));
   }, []);
 
+  // Function to set session data from streaming (for integration)
+  const setSessionDataFromStream = useCallback((sessionData: any) => {
+    // Convert the stream data format to SessionData format
+    const convertedSessionData = {
+      session_id: sessionData.session_id,
+      demo_question: sessionData.demo_question,
+      recommended_answer: sessionData.recommended_answer,
+      company_name: sessionData.company_name,
+      domain: sessionData.domain,
+      department: sessionData.department,
+      is_beta_tester: sessionData.is_beta_tester,
+      beta_tester_info: sessionData.beta_tester_info
+    };
+    
+    updateState({
+      sessionId: sessionData.session_id,
+      sessionData: convertedSessionData,
+      loading: false,
+      error: null,
+    });
+  }, [updateState]);
+
+  // Function to set feedback data from streaming (for integration)
+  const setFeedbackDataFromStream = useCallback((feedbackData: any) => {
+    updateState({
+      feedbackData: [feedbackData], // FullReportPage expects an array
+      loading: false,
+      error: null,
+    });
+  }, [updateState]);
+
   // Load shared session data
   const loadSharedSession = useCallback(async (sessionId: string) => {
     console.log('Loading shared session with ID:', sessionId);
@@ -220,9 +251,10 @@ export const useInterviewSession = () => {
   // Generate LinkedIn post
   const generateLinkedInPost = useCallback(async (
     insights: string,
-    feeling: string
+    feeling: string,
+    sessionId: string
   ): Promise<string | null> => {
-    if (!state.sessionId || !feeling.trim()) {
+    if (!sessionId || !feeling.trim()) {
       updateState({ error: 'Session ID and feeling are required' });
       return null;
     }
@@ -231,7 +263,7 @@ export const useInterviewSession = () => {
 
     try {
       const request: LinkedInPostRequest = {
-        session_id: state.sessionId,
+        session_id: sessionId,
         insights: insights.trim() || undefined,
         current_feeling: feeling.trim(),
       };
@@ -253,7 +285,7 @@ export const useInterviewSession = () => {
       });
       return null;
     }
-  }, [state.sessionId, updateState]);
+  }, [updateState]);
 
   // Reset session (for new interview)
   const resetSession = useCallback(() => {
@@ -290,6 +322,8 @@ export const useInterviewSession = () => {
     generateLinkedInPost,
     resetSession,
     clearError,
+    setSessionDataFromStream, // New function for streaming integration
+    setFeedbackDataFromStream, // New function for streaming feedback integration
     
     // Derived state
     isSessionActive: !!state.sessionData,
