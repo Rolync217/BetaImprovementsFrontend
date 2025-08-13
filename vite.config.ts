@@ -14,9 +14,9 @@ export default defineConfig({
   server: {
     proxy: {
       '/module2': {
-        target: 'http://localhost:8000',
+        target: 'https://rolync-poc.uc.r.appspot.com',
         changeOrigin: true,
-        secure: false,
+        secure: true,
       },
     },
   },
