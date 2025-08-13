@@ -6,21 +6,25 @@ export interface StreamingProgress {
   step: number;
   totalSteps: number;
   message: string;
+  question: string; // Add the question property
   currentQuestion: string;
   isComplete: boolean;
   sessionData: SessionData | null;
   error: string | null;
+  showQuestionScreen: boolean; // New state for question screen
 }
 
 export const useStreamingSession = () => {
   const [progress, setProgress] = useState<StreamingProgress>({
     step: 0,
-    totalSteps: 5,
+    totalSteps: 7, // Updated to match backend (7 steps)
     message: '',
+    question: '', // Initialize the question property
     currentQuestion: '',
     isComplete: false,
     sessionData: null,
     error: null,
+    showQuestionScreen: false,
   });
 
   const [isStreaming, setIsStreaming] = useState(false);
@@ -29,12 +33,14 @@ export const useStreamingSession = () => {
     setIsStreaming(true);
     setProgress({
       step: 0,
-      totalSteps: 5,
+      totalSteps: 7,
       message: 'Initializing...',
+      question: '', // Reset the question property
       currentQuestion: '',
       isComplete: false,
       sessionData: null,
       error: null,
+      showQuestionScreen: false,
     });
 
     try {
@@ -68,12 +74,20 @@ export const useStreamingSession = () => {
               }));
               break;
               
+            case 'question_complete':
+              setProgress(prev => ({
+                ...prev,
+                question: prev.currentQuestion, // Set final question
+              }));
+              break;
+              
             case 'complete':
               setProgress(prev => ({
                 ...prev,
                 isComplete: true,
                 sessionData: data.session_data,
-                message: 'Session ready!',
+                message: 'Session ready! Loading your question...',
+                showQuestionScreen: true, // Show question screen after completion
               }));
               setIsStreaming(false);
               break;
@@ -104,14 +118,24 @@ export const useStreamingSession = () => {
   const resetProgress = useCallback(() => {
     setProgress({
       step: 0,
-      totalSteps: 5,
+      totalSteps: 7,
       message: '',
+      question: '', // Reset the question property
       currentQuestion: '',
       isComplete: false,
       sessionData: null,
       error: null,
+      showQuestionScreen: false,
     });
     setIsStreaming(false);
+  }, []);
+
+  // New function to close question screen and go back to main interface
+  const closeQuestionScreen = useCallback(() => {
+    setProgress(prev => ({
+      ...prev,
+      showQuestionScreen: false,
+    }));
   }, []);
 
   return {
@@ -119,5 +143,6 @@ export const useStreamingSession = () => {
     isStreaming,
     startStreamingSession,
     resetProgress,
+    closeQuestionScreen,
   };
 };

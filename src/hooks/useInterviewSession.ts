@@ -38,7 +38,8 @@ export const useInterviewSession = () => {
       domain: sessionData.domain,
       department: sessionData.department,
       is_beta_tester: sessionData.is_beta_tester,
-      beta_tester_info: sessionData.beta_tester_info
+      beta_tester_info: sessionData.beta_tester_info,
+      expected_hints: sessionData.expected_hints // include dynamic hints
     };
     
     updateState({
@@ -52,7 +53,7 @@ export const useInterviewSession = () => {
   // Function to set feedback data from streaming (for integration)
   const setFeedbackDataFromStream = useCallback((feedbackData: any) => {
     updateState({
-      feedbackData: [feedbackData], // FullReportPage expects an array
+      feedbackData: feedbackData, // Use FeedbackData object directly
       loading: false,
       error: null,
     });
@@ -135,13 +136,16 @@ export const useInterviewSession = () => {
         invite_code: inviteCode.trim()
       });
       
-      // Step 2: Immediately fetch the next (main) question
+      // Step 2: Immediately fetch the next (main) question (with hints)
       const mainQuestionData = await module2Api.nextQuestion({ session_id: initialSessionData.session_id });
 
-      // Combine the data: session info from the first call, question from the second
+      // Combine the data: include question, hints, domain and department
       const finalSessionData: SessionData = {
         ...initialSessionData,
-        demo_question: mainQuestionData.question, // Replace demo question with the main one
+        demo_question: mainQuestionData.question,
+        domain: mainQuestionData.domain,
+        department: mainQuestionData.department,
+        expected_hints: mainQuestionData.expected_hints // include dynamic hints
       };
       
       updateState({

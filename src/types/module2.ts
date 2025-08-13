@@ -19,6 +19,8 @@ export interface SessionData {
     department: string;
     created_at: string;
   };
+  // Hints generated for guiding the user's answer
+  expected_hints?: string[];
 }
 
 export interface SubmitAnswerRequest {
@@ -68,6 +70,7 @@ export interface NextQuestionResponse {
   question: string;
   domain: string;
   department: string;
+  expected_hints?: string[];
 }
 
 export interface ApiError {

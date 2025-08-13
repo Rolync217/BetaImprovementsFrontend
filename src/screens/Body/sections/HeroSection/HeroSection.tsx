@@ -5,9 +5,247 @@ import { Card } from "../../../../components/ui/card";
 import { Separator } from "../../../../components/ui/separator";
 import { Avatar, AvatarImage, AvatarFallback } from "../../../../components/ui/avatar";
 import FullReportPage from "../../../../components/FullReportPage";
-import StreamingProgress from "../../../../components/StreamingProgress";
 import { useInterviewSession } from "../../../../hooks/useInterviewSession";
 import { useStreamingSession } from "../../../../hooks/useStreamingSession";
+import { module2Api } from "../../../../services/module2Api";
+import type { SessionData } from "../../../../types/module2";
+
+// StreamingQuestionScreen Component
+interface StreamingQuestionScreenProps {
+  sessionData: SessionData;
+  userName: string;
+  onClose: () => void;
+  onAnswerSubmit: (answer: string) => void;
+  isBetaTester: boolean;
+}
+
+const StreamingQuestionScreen: React.FC<StreamingQuestionScreenProps> = ({
+  sessionData,
+  userName,
+  onClose,
+  onAnswerSubmit,
+  isBetaTester
+}) => {
+  const [answer, setAnswer] = useState("");
+  const [charCount, setCharCount] = useState(0);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // State for streaming the question from backend
+  const [streamingQuestionText, setStreamingQuestionText] = useState("");
+  const [isStreamingQuestion, setIsStreamingQuestion] = useState(true);
+  const [questionComplete, setQuestionComplete] = useState(false);
+
+  // Stream the question from backend when the page loads
+  useEffect(() => {
+    const startBackendQuestionStream = async () => {
+      try {
+        setStreamingQuestionText("");
+        setIsStreamingQuestion(true);
+        setQuestionComplete(false);
+
+        await module2Api.streamQuestion(
+          sessionData.session_id,
+          (data) => {
+            console.log('Question streaming data:', data);
+            
+            switch (data.type) {
+              case 'question_start':
+                setStreamingQuestionText("");
+                break;
+                
+              case 'question_char':
+                setStreamingQuestionText(prev => prev + data.char);
+                break;
+                
+              case 'question_complete':
+                setIsStreamingQuestion(false);
+                setQuestionComplete(true);
+                break;
+                
+              case 'error':
+                console.error('Question streaming error:', data.message);
+                setStreamingQuestionText(sessionData.demo_question || "Error loading question");
+                setIsStreamingQuestion(false);
+                setQuestionComplete(true);
+                break;
+                
+              default:
+                console.log('Unknown question stream data type:', data.type);
+            }
+          }
+        );
+      } catch (error) {
+        console.error('Failed to start question streaming:', error);
+        // Fallback to static question
+        setStreamingQuestionText(sessionData.demo_question || "Error loading question");
+        setIsStreamingQuestion(false);
+        setQuestionComplete(true);
+      }
+    };
+
+    // Add a small delay before starting
+    const startDelay = setTimeout(() => {
+      startBackendQuestionStream();
+    }, 500);
+
+    return () => clearTimeout(startDelay);
+  }, [sessionData.session_id, sessionData.demo_question]);
+
+  const displayQuestion = streamingQuestionText;
+
+  const handleSubmit = () => {
+    if (answer.trim() && questionComplete) {
+      onAnswerSubmit(answer.trim());
+    }
+  };
+
+  return (
+    <section className="relative w-full min-h-screen bg-black flex items-center justify-center overflow-hidden">
+      {/* Animated Night Sky Background - Same as main interface */}
+      <div 
+        className="absolute inset-0 w-full h-full"
+        style={{
+          background: `
+            linear-gradient(180deg, #0a0a1a 0%, #1a1a2e 20%, #16213e 60%, #0f1419 100%),
+            radial-gradient(ellipse at 20% 10%, rgba(29, 78, 216, 0.15) 0%, transparent 40%),
+            radial-gradient(ellipse at 80% 20%, rgba(139, 92, 246, 0.12) 0%, transparent 50%),
+            radial-gradient(ellipse at 60% 80%, rgba(79, 70, 229, 0.08) 0%, transparent 60%)
+          `
+        }}
+      />
+
+      {/* Enhanced Twinkling Stars Layer */}
+      <div className="absolute inset-0 w-full h-full overflow-hidden">
+        {/* Large Bright Stars */}
+        {[...Array(25)].map((_, i) => (
+          <div
+            key={`star-large-${i}`}
+            className="absolute rounded-full bg-white star-twinkle-slow"
+            style={{
+              width: `${3 + Math.random() * 4}px`,
+              height: `${3 + Math.random() * 4}px`,
+              left: `${Math.random() * 100}%`,
+              top: `${Math.random() * 60}%`,
+              opacity: 0.4 + Math.random() * 0.6,
+              animationDelay: `${Math.random() * 4}s`,
+              boxShadow: `0 0 ${6 + Math.random() * 12}px rgba(255, 255, 255, 0.8), 0 0 ${12 + Math.random() * 24}px rgba(168, 85, 247, 0.4)`
+            }}
+          />
+        ))}
+      </div>
+
+      {/* Text readability overlay */}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/20" />
+
+      {/* Main content - centered */}
+      <div className="relative w-full max-w-screen-xl px-6 pt-20 z-10">
+        <div className="flex flex-col items-center max-w-4xl mx-auto">
+          
+          {/* Back Button */}
+          <div className="w-full mb-6">
+            <button
+              onClick={onClose}
+              className="text-gray-400 hover:text-white transition-colors flex items-center space-x-2"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+              </svg>
+              <span>Back</span>
+            </button>
+          </div>
+
+          {/* Heading */}
+          <div className="mb-6 text-center">
+            <h1 className="font-bold text-4xl md:text-5xl text-white leading-[1.1] animate-fade-in">
+              Ready for Your <span className="bg-clip-text text-transparent bg-gradient-to-r from-purple-400 via-pink-500 to-purple-400 animate-gradient">Challenge</span>?
+            </h1>
+          </div>
+
+          {/* Question Section */}
+          <div className="max-w-3xl mx-auto bg-black/30 backdrop-blur-md p-8 rounded-2xl border border-purple-500/20 mb-10 animate-fade-up">
+            {/* Session Info Header */}
+            <div className="mb-6">
+              <div className="flex flex-wrap gap-2">
+                <Badge className="bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                  🏢 {sessionData.company_name}
+                </Badge>
+                <Badge className="bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                  {sessionData.domain}
+                </Badge>
+                <Badge className="bg-green-500/20 text-green-300 border border-green-500/30">
+                  {sessionData.department}
+                </Badge>
+                {isBetaTester && (
+                  <Badge className="bg-yellow-500/20 text-yellow-300 border border-yellow-500/30">
+                    ✨ Beta Tester
+                  </Badge>
+                )}
+              </div>
+            </div>
+
+            {/* Question Display */}
+            <div className="mb-6 p-6 bg-white/5 border border-purple-500/20 rounded-xl">
+              <div className="flex items-start space-x-3">
+                <div className="flex-1">
+                  <p className="text-white text-lg leading-relaxed">
+                    {displayQuestion}
+                    {isStreamingQuestion && (
+                      <span className="inline-block w-0.5 h-6 bg-purple-400 ml-1 animate-pulse" />
+                    )}
+                  </p>
+                </div>
+                {isStreamingQuestion && (
+                  <div className="flex space-x-1 mt-1">
+                    {[0, 1, 2].map((i) => (
+                      <div
+                        key={i}
+                        className="w-1 h-1 bg-purple-400 rounded-full animate-bounce"
+                        style={{ animationDelay: `${i * 0.2}s` }}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <textarea
+              ref={textareaRef}
+              value={answer}
+              onChange={(e) => {
+                setAnswer(e.target.value);
+                setCharCount(e.target.value.length);
+              }}
+              disabled={!questionComplete}
+              className={`w-full h-40 border border-purple-500/20 rounded-xl p-4 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50 transition-all duration-300 mb-4 resize-none ${
+                questionComplete ? 'bg-white/5' : 'bg-gray-700/20'
+              }`}
+              placeholder={
+                questionComplete
+                  ? (sessionData.expected_hints && sessionData.expected_hints.length > 0
+                      ? `What the AI will look for in your answer:\n\t• ${sessionData.expected_hints.join('\n\t• ')}`
+                      : 'Type your answer here...')
+                  : 'Please wait for the question to finish loading...'
+              }
+              maxLength={3000}
+            />
+
+            {/* Character Count and Submit Button */}
+            <div className="flex items-center justify-between">
+              <span className="text-gray-400 text-sm">{charCount}/3000 characters</span>
+              <Button
+                onClick={handleSubmit}
+                disabled={!answer.trim() || !questionComplete}
+                className="bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 disabled:from-gray-500 disabled:to-gray-600 text-white px-8 py-3 rounded-full transform transition-all duration-300 hover:scale-105 disabled:scale-100 disabled:cursor-not-allowed"
+              >
+                {!questionComplete ? 'Loading Question...' : 'Submit & Get Feedback'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
 
 export const HeroSection = (): JSX.Element => {
   // API Integration Hook
@@ -34,7 +272,8 @@ export const HeroSection = (): JSX.Element => {
     progress: streamingProgress,
     isStreaming,
     startStreamingSession,
-    resetProgress
+    resetProgress,
+    closeQuestionScreen
   } = useStreamingSession();
 
   // UI State
@@ -49,8 +288,10 @@ export const HeroSection = (): JSX.Element => {
   const [showWaitlistModal, setShowWaitlistModal] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showWaitlistWidget, setShowWaitlistWidget] = useState(false);
-  const [showStreamingProgress, setShowStreamingProgress] = useState(false);
-  const [useStreamingFlow, setUseStreamingFlow] = useState(true); // Toggle for streaming vs traditional
+  const [sessionDataForReport, setSessionDataForReport] = useState<SessionData | null>(null);
+  // Removed showStreamingProgress state; loading UI is now integrated using isStreaming
+  const useStreamingFlow = true; // Always use streaming flow
+  const [startFeedbackStream, setStartFeedbackStream] = useState(false);
   
   // Check URL parameters for different visitor types
   const urlParams = new URLSearchParams(window.location.search);
@@ -271,55 +512,14 @@ export const HeroSection = (): JSX.Element => {
     });
   };
 
-  useEffect(() => {
-    const textarea = document.querySelector('textarea');
-    const charCountElement = document.getElementById('charCount');
-    const feedbackBtn = document.getElementById('feedbackBtn');
-    const feedbackSection = document.getElementById('feedbackSection');
-
-    if (textarea && charCountElement && feedbackBtn && feedbackSection) {
-      const handleInput = (e: Event) => {
-        const target = e.target as HTMLTextAreaElement;
-        const count = target.value.length;
-        setCharCount(count);
-        charCountElement.textContent = `${count}/3000 characters`;
-      };
-
-      const handleFeedbackClick = () => {
-        if ((textarea as HTMLTextAreaElement).value.trim().length > 0) {
-          // This logic is now handled by the main getFeedback function
-          // and the rendering of the FullReportPage component.
-        }
-      };
-
-      textarea.addEventListener('input', handleInput);
-      feedbackBtn.addEventListener('click', handleFeedbackClick);
-
-      return () => {
-        textarea.removeEventListener('input', handleInput);
-        feedbackBtn.removeEventListener('click', handleFeedbackClick);
-      };
-    }
-  }, [isSessionActive]);
-
   // Handle name submission and session creation
   const handleNameSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (userName.trim() && inviteCode.trim()) {
-      clearError(); // Clear any previous errors
-      resetProgress(); // Reset streaming progress
-      
-      if (useStreamingFlow) {
-        // Use the new streaming experience
-        setShowStreamingProgress(true);
-        await startStreamingSession(userName.trim(), inviteCode.trim());
-      } else {
-        // Use traditional flow (for fallback)
-        const sessionResult = await startSession(userName.trim(), inviteCode.trim());
-        if (sessionResult) {
-          console.log('Session started successfully:', sessionResult);
-        }
-      }
+      clearError();
+      resetProgress();
+      // Always use streaming experience
+      await startStreamingSession(userName.trim(), inviteCode.trim());
     }
   };
 
@@ -328,26 +528,29 @@ export const HeroSection = (): JSX.Element => {
     if (streamingProgress.isComplete && streamingProgress.sessionData) {
       // Transfer streaming session data to the main session hook
       setSessionDataFromStream(streamingProgress.sessionData);
-      setShowStreamingProgress(false);
-      console.log('User chose to switch to full UI');
+      // streaming UI is dismissed automatically when isStreaming becomes false
+      setShowFullReport(true); // Go directly to the full report
     } else {
       // Allow manual completion even if streaming isn't fully done (for testing)
-      setShowStreamingProgress(false);
+      // streaming UI is dismissed automatically when isStreaming becomes false
     }
   };
 
   // Handle answer submission directly in streaming interface - navigate to FullReportPage
-  const handleStreamingAnswerSubmit = (answer: string) => {
+  const handleStreamingAnswerSubmit = async (answer: string) => {
     if (streamingProgress.sessionData) {
       // Set up session data for the full report page
-      setSessionDataFromStream(streamingProgress.sessionData);
+      setSessionDataForReport(streamingProgress.sessionData);
       
       // Store the answer for streaming feedback in FullReportPage
       // We'll pass this to FullReportPage via a state update
       updateUserAnswer(answer);
       
+      // Enable feedback streaming
+      setStartFeedbackStream(true);
+
       // Navigate directly to FullReportPage
-      setShowStreamingProgress(false);
+      // streaming UI is dismissed automatically when isStreaming becomes false
       setShowFullReport(true);
     }
   };
@@ -368,7 +571,7 @@ export const HeroSection = (): JSX.Element => {
       setFeedbackDataFromStream(feedbackData);
       
       // Show the full report
-      setShowStreamingProgress(false);
+      // streaming UI is dismissed automatically when isStreaming becomes false
       setShowFullReport(true);
     }
   };
@@ -409,32 +612,31 @@ export const HeroSection = (): JSX.Element => {
     },
   ];
 
-  // If showing streaming progress, render the streaming component
-  if (showStreamingProgress) {
-    return (
-      <StreamingProgress
-        progress={streamingProgress}
-        userName={userName}
-        onComplete={handleStreamingComplete}
-        onSubmitAnswer={handleStreamingAnswerSubmit}
-        onFeedbackComplete={handleStreamingFeedbackComplete}
-        feedbackLoading={loading}
-      />
-    );
-  }
-
-  // If showing full report, render the report (may have feedback data or need streaming)
+  // If showing full report, render the report (priority over question screen)
   if (showFullReport) {
     return (
       <FullReportPage 
         onClose={() => setShowFullReport(false)} 
         feedbackData={feedbackData}
-        sessionData={sessionData}
+        sessionData={sessionDataForReport}
         generateLinkedInPost={generateLinkedInPost}
         loading={loading}
         isSharedSession={isSharedSession}
         userAnswer={userAnswerForReport}
-        enableStreaming={!feedbackData && !!userAnswerForReport} // Stream if no feedback but has answer
+        enableStreaming={startFeedbackStream}
+      />
+    );
+  }
+
+  // Show streaming question screen after session creation is complete
+  if (streamingProgress.showQuestionScreen && streamingProgress.sessionData) {
+    return (
+      <StreamingQuestionScreen 
+        sessionData={streamingProgress.sessionData}
+        userName={userName}
+        onClose={closeQuestionScreen}
+        onAnswerSubmit={handleStreamingAnswerSubmit}
+        isBetaTester={streamingProgress.sessionData.is_beta_tester}
       />
     );
   }
@@ -669,27 +871,69 @@ export const HeroSection = (): JSX.Element => {
                   />
                   <button
                     type="submit"
-                    disabled={loading}
+                    disabled={loading || isStreaming}
                     className="w-full bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 disabled:from-gray-500 disabled:to-gray-600 text-white px-8 py-3 rounded-full transform transition-all duration-300 hover:scale-105 disabled:scale-100 disabled:cursor-not-allowed"
                   >
-                    {loading ? 'Creating Session...' : isStreaming ? 'Preparing Experience...' : 'Submit'}
+                    {loading ? 'Creating Session...' : isStreaming ? 'Preparing Experience...' : 'Create Session'}
                   </button>
                   
-                  {/* Toggle for testing both flows */}
-                  <div className="flex items-center justify-center mt-3 space-x-2">
-                    <span className="text-gray-400 text-sm">Experience:</span>
-                    <button
-                      type="button"
-                      onClick={() => setUseStreamingFlow(!useStreamingFlow)}
-                      className={`px-3 py-1 rounded-full text-xs transition-all ${
-                        useStreamingFlow 
-                          ? 'bg-purple-500 text-white' 
-                          : 'bg-gray-600 text-gray-300 hover:bg-gray-500'
-                      }`}
-                    >
-                      {useStreamingFlow ? 'Streaming ✨' : 'Traditional'}
-                    </button>
-                  </div>
+                  {/* Streaming Progress - Compact */}
+                  {isStreaming && (
+                    <div className="mt-4 space-y-3">
+                      {/* Progress Bar */}
+                      <div>
+                        <div className="bg-gray-800/50 rounded-full h-2 mb-2">
+                          <div
+                            className="bg-gradient-to-r from-purple-500 to-indigo-500 h-2 rounded-full transition-all duration-700 ease-out"
+                            style={{ width: `${(streamingProgress.step / streamingProgress.totalSteps) * 100}%` }}
+                          />
+                        </div>
+                        <div className="flex justify-between text-xs text-gray-400">
+                          <span>Step {streamingProgress.step} of {streamingProgress.totalSteps}</span>
+                          <span>{Math.round((streamingProgress.step / streamingProgress.totalSteps) * 100)}% complete</span>
+                        </div>
+                      </div>
+
+                      {/* Current Step - Compact */}
+                      <div className="bg-white/5 rounded-lg p-3 border border-purple-500/20">
+                        <div className="flex items-center space-x-3">
+                          {streamingProgress.isComplete ? (
+                            <div className="w-5 h-5 bg-green-500 rounded-full flex items-center justify-center flex-shrink-0">
+                              <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                              </svg>
+                            </div>
+                          ) : (
+                            <div className="flex space-x-1 flex-shrink-0">
+                              {[0, 1, 2].map((i) => (
+                                <div
+                                  key={i}
+                                  className="w-1 h-1 bg-purple-500 rounded-full animate-bounce"
+                                  style={{ animationDelay: `${i * 0.2}s` }}
+                                />
+                              ))}
+                            </div>
+                          )}
+                          
+                          <div className="flex-1">
+                            <p className="text-white text-sm font-medium">
+                              {streamingProgress.message}
+                            </p>
+                            <div className="text-gray-300 text-xs mt-1">
+                              {streamingProgress.step === 1 && "🔍 Verifying your credentials..."}
+                              {streamingProgress.step === 2 && "👤 Looking up your profile..."}
+                              {streamingProgress.step === 3 && "✅ Found your profile information..."}
+                              {streamingProgress.step === 4 && "🏢 Analyzing company data..."}
+                              {streamingProgress.step === 5 && "📝 Crafting personalized challenge..."}
+                              {streamingProgress.step === 6 && "💡 Preparing sample answer..."}
+                              {streamingProgress.step === 7 && "🚀 Finalizing session setup..."}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                 </div>
               </form>
               

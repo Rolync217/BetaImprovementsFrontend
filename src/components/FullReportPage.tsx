@@ -52,7 +52,7 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
   const [isStreamingFeedback, setIsStreamingFeedback] = React.useState(enableStreaming);
   const [streamingProgress, setStreamingProgress] = React.useState({
     step: 0,
-    totalSteps: 5,
+    totalSteps: 6, // Updated to match backend
     message: '',
     score: null as number | null,
     isComplete: false,
@@ -389,6 +389,16 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
               <p className="text-white text-lg font-medium mb-2">
                 {streamingProgress.message}
               </p>
+
+              {/* Detailed Step Descriptions */}
+              <div className="mt-2 text-gray-400 text-sm">
+                {streamingProgress.step === 1 && "Analyzing your answer for key points and relevance..."}
+                {streamingProgress.step === 2 && "Evaluating the technical accuracy and approach..."}
+                {streamingProgress.step === 3 && "Assessing clarity, structure, and communication style..."}
+                {streamingProgress.step === 4 && "Analyzing soft skills and professional etiquette..."}
+                {streamingProgress.step === 5 && "Calculating your overall performance score..."}
+                {streamingProgress.step === 6 && "Compiling your detailed feedback report..."}
+              </div>
 
               {streamingProgress.score && (
                 <div className="mt-4 p-4 bg-white/5 rounded-lg border border-green-500/20">

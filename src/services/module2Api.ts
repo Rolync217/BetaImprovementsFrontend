@@ -16,10 +16,7 @@ import type {
 } from '../types/module2';
 
 export class Module2ApiService {
-  private readonly baseUrl = import.meta.env.VITE_API_BASE_URL || 
-    (import.meta.env.PROD 
-      ? 'https://rolync-poc.uc.r.appspot.com/module2'
-      : 'http://localhost:8001');
+  private readonly baseUrl = 'https://rolync-poc.uc.r.appspot.com/module2';
 
   /**
    * Start a new interview session
@@ -97,6 +94,56 @@ export class Module2ApiService {
    */
   async getFeedback(request: FeedbackRequest): Promise<FeedbackData> {
     return this.request<FeedbackData>('/get_feedback', request);
+  }
+
+  /**
+   * Stream the question character by character for the question page
+   */
+  async streamQuestion(
+    sessionId: string,
+    onProgress: (data: any) => void
+  ): Promise<void> {
+    const response = await fetch(`${this.baseUrl}/stream_question`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ session_id: sessionId }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    const reader = response.body?.getReader();
+    const decoder = new TextDecoder();
+
+    if (!reader) {
+      throw new Error('No response body reader available');
+    }
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value);
+        const lines = chunk.split('\n');
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try {
+              const data = JSON.parse(line.slice(6));
+              onProgress(data);
+            } catch (e) {
+              console.warn('Failed to parse question SSE data:', line);
+            }
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
   }
 
   /**
