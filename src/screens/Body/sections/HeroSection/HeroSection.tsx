@@ -276,6 +276,11 @@ export const HeroSection = (): JSX.Element => {
     closeQuestionScreen
   } = useStreamingSession();
 
+  // Debug: Monitor streaming progress changes
+  useEffect(() => {
+    console.log('HeroSection: streamingProgress changed:', streamingProgress);
+  }, [streamingProgress]);
+
   // UI State
   const [showLinkedInModal, setShowLinkedInModal] = useState(false);
   const [selectedFeeling, setSelectedFeeling] = useState("");
@@ -630,6 +635,10 @@ export const HeroSection = (): JSX.Element => {
 
   // Show streaming question screen after session creation is complete
   if (streamingProgress.showQuestionScreen && streamingProgress.sessionData) {
+    console.log('Rendering StreamingQuestionScreen with:', {
+      showQuestionScreen: streamingProgress.showQuestionScreen,
+      sessionData: streamingProgress.sessionData
+    });
     return (
       <StreamingQuestionScreen 
         sessionData={streamingProgress.sessionData}
@@ -640,6 +649,8 @@ export const HeroSection = (): JSX.Element => {
       />
     );
   }
+  
+  console.log('Current streamingProgress state:', streamingProgress);
   return (
     <>
       <section className="relative w-full min-h-screen bg-black flex items-center justify-center overflow-hidden">

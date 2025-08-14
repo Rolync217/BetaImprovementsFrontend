@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { module2Api } from '../services/module2Api';
 import type { SessionData } from '../types/module2';
 
@@ -28,6 +28,14 @@ export const useStreamingSession = () => {
   });
 
   const [isStreaming, setIsStreaming] = useState(false);
+
+  // Monitor state changes for debugging
+  useEffect(() => {
+    console.log('Progress state changed:', progress);
+    if (progress.showQuestionScreen) {
+      console.log('✅ showQuestionScreen is now TRUE');
+    }
+  }, [progress]);
 
   const startStreamingSession = useCallback(async (name: string, inviteCode: string) => {
     setIsStreaming(true);
@@ -82,13 +90,28 @@ export const useStreamingSession = () => {
               break;
               
             case 'complete':
-              setProgress(prev => ({
-                ...prev,
-                isComplete: true,
-                sessionData: data.session_data,
-                message: 'Session ready! Loading your question...',
-                showQuestionScreen: true, // Show question screen after completion
-              }));
+              console.log('Received complete event with session data:', data.session_data);
+              setProgress(prev => {
+                const newState = {
+                  ...prev,
+                  isComplete: true,
+                  sessionData: data.session_data,
+                  message: 'Session ready! Loading your question...',
+                  showQuestionScreen: true, // Show question screen after completion
+                };
+                console.log('Setting progress state to:', newState);
+                return newState;
+              });
+              // Force the state to be set correctly
+              setTimeout(() => {
+                setProgress(prev => {
+                  if (!prev.showQuestionScreen) {
+                    console.log('Forcing showQuestionScreen to true');
+                    return { ...prev, showQuestionScreen: true };
+                  }
+                  return prev;
+                });
+              }, 50);
               setIsStreaming(false);
               break;
               
