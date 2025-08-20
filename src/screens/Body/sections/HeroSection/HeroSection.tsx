@@ -222,7 +222,7 @@ const StreamingQuestionScreen: React.FC<StreamingQuestionScreenProps> = ({
               placeholder={
                 questionComplete
                   ? (sessionData.expected_hints && sessionData.expected_hints.length > 0
-                      ? `What the AI will look for in your answer:\n\t• ${sessionData.expected_hints.join('\n\t• ')}`
+                      ? `What the AI will look for in your answer:\n\t${sessionData.expected_hints.join('\n\t')}`
                       : 'Type your answer here...')
                   : 'Please wait for the question to finish loading...'
               }

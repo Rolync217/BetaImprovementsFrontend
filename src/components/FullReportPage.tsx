@@ -163,6 +163,11 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
     ? Object.entries(keyMetrics).map(([name, value]) => ({ name, value: value || 0 }))
     : [];
 
+  // Debug logging
+  console.log('FullReportPage: activeFeedbackData', activeFeedbackData);
+  console.log('FullReportPage: keyMetrics', keyMetrics);
+  console.log('FullReportPage: chartData', chartData);
+
   const highlights = activeFeedbackData?.Highlights ? Object.entries(activeFeedbackData.Highlights) : [];
   const improvements = activeFeedbackData?.["Areas for Improvement"] ? Object.entries(activeFeedbackData["Areas for Improvement"]) : [];
 
@@ -243,7 +248,7 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
 
   useEffect(() => {
     const chartDom = document.getElementById('metricsChart');
-    if (chartDom) {
+    if (chartDom && chartData.length > 0) {
       const myChart = echarts.init(chartDom);
       const option = {
         animation: false,
@@ -329,7 +334,7 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
         myChart.dispose();
       };
     }
-  }, []);
+  }, [chartData]);
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#1A1A2E] to-[#0F0F1F] text-white font-sans">
@@ -474,7 +479,21 @@ const FullReportPage: React.FC<FullReportPageProps> = ({
             {/* Key Metrics Grid */}
             <div>
               <h2 className="text-2xl font-bold text-gray-200 mb-8">Key Metrics</h2>
-              <div className="w-full h-[300px]" id="metricsChart"></div>
+              {chartData.length > 0 ? (
+                <div className="w-full h-[300px]" id="metricsChart"></div>
+              ) : (
+                <div className="w-full h-[300px] flex items-center justify-center bg-black/20 border border-purple-500/20 rounded-xl">
+                  <div className="text-center">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-500 mx-auto mb-4"></div>
+                    <p className="text-gray-400">Loading metrics chart...</p>
+                    <p className="text-gray-500 text-sm mt-2">
+                      Chart data: {chartData.length} items | 
+                      Feedback: {activeFeedbackData ? 'Available' : 'Loading'} |
+                      Key Metrics: {keyMetrics ? Object.keys(keyMetrics).length + ' keys' : 'None'}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Divider */}
