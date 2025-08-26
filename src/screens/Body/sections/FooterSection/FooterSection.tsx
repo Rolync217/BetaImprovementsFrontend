@@ -41,9 +41,12 @@ export const FooterSection = (): JSX.Element => {
             <div className="flex flex-col text-left max-w-md mb-6 md:mb-0">
               <div className="pb-6">
                 <div className="flex items-center h-9">
-                  <div className="bg-[linear-gradient(90deg,rgba(216,180,254,1)_0%,rgba(255,255,255,1)_50%,rgba(216,180,254,1)_100%)] [-webkit-background-clip:text] bg-clip-text [-webkit-text-fill-color:transparent] [text-fill-color:transparent] [font-family:'Orbitron',Helvetica] font-normal text-transparent text-3xl tracking-[1.50px] leading-9 whitespace-nowrap">
-                    ROLYNC
-                  </div>
+                  <img
+                    src="/Rolync New logo.png"
+                    alt="Rolync logo"
+                    className="h-7 w-auto select-none"
+                    draggable={false}
+                  />
                 </div>
               </div>
 
