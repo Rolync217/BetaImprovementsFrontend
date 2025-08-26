@@ -7,9 +7,14 @@ export const NavigationSection = (): JSX.Element => {
       <nav className="max-w-screen-xl mx-auto h-full px-6">
         <div className="flex items-center justify-between h-full">
           <div className="flex items-center">
-            <div className="relative w-fit bg-[linear-gradient(90deg,rgba(216,180,254,1)_0%,rgba(255,255,255,1)_50%,rgba(216,180,254,1)_100%)] [-webkit-background-clip:text] bg-clip-text [-webkit-text-fill-color:transparent] [text-fill-color:transparent] [font-family:'Orbitron',Helvetica] font-normal text-transparent text-3xl tracking-[1.50px] leading-9 whitespace-nowrap cursor-pointer">
-              ROLYNC
-            </div>
+            <a href="/" className="flex items-center h-7">
+              <img
+                src="/Rolync New logo.png"
+                alt="Rolync logo"
+                className="h-7 w-auto select-none"
+                draggable={false}
+              />
+            </a>
           </div>
         </div>
       </nav>
